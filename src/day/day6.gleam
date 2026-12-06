@@ -1,4 +1,5 @@
 import gleam/int
+import gleam/io
 import gleam/list
 import gleam/regexp
 import gleam/result
@@ -22,13 +23,17 @@ pub fn run() -> Result(Int, String) {
     })
   })
 
-  use parsed_numbers <- result.try({
+  use numbers <- result.map({
     input
     |> list.drop(1)
+    |> list.map(string.split(_, ""))
+    |> list.transpose
+    |> list.map(string.concat)
     |> list.map(string.trim)
-    |> list.map(fn(line) {
-      line
-      |> regexp.split(regex_help.spaces_regex(), _)
+    |> list.chunk(string.is_empty)
+    |> list.filter(fn(l) { l != [""] })
+    |> list.map(fn(numbers) {
+      numbers
       |> list.map(int.parse)
       |> result.all
     })
@@ -36,9 +41,7 @@ pub fn run() -> Result(Int, String) {
     |> result.replace_error("unbale to parse a number")
   })
 
-  let numbers = list.transpose(parsed_numbers)
-
-  task1(operators, numbers) |> Ok
+  task1(operators, numbers)
 }
 
 fn task1(
