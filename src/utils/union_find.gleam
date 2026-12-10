@@ -1,5 +1,6 @@
 import gleam/dict.{type Dict}
-import gleam/option.{None, Some}
+import gleam/list
+import gleam/pair
 import gleam/result
 
 pub opaque type UnionFind(member) {
@@ -8,6 +9,10 @@ pub opaque type UnionFind(member) {
 
 pub fn new() -> UnionFind(member) {
   UnionFind(dict.new())
+}
+
+pub fn from_list(members: List(member)) -> UnionFind(member) {
+  list.fold(members, new(), add)
 }
 
 pub fn add(union_find: UnionFind(member), value: member) -> UnionFind(member) {
@@ -22,28 +27,26 @@ pub fn merge(
   value1: member,
   value2: member,
 ) -> UnionFind(member) {
-  let assert Ok(root1) = {
+  let assert Ok(#(union_find1, root1)) = {
     union_find
     |> add(value1)
     |> add(value2)
     |> find(value1)
   }
 
-  let assert Ok(root2) = {
-    root1.0 |> find(value2)
+  let assert Ok(#(union_find2, root2)) = {
+    union_find1 |> find(value2)
   }
 
-  let new_union_find = root2.0
-
-  case root1.1.0 == root2.1.0 {
+  case root1.0 == root2.0 {
     // same root -> no merging needed
-    True -> new_union_find
+    True -> union_find2
     False -> {
-      case root1.1.1 < root2.1.1 {
+      case root1.1 < root2.1 {
         // value2 will be the parent of value1
-        True -> set_parent(new_union_find, root1.1, root2.1)
+        True -> set_parent(union_find2, root1, root2)
         // value1 will be the parent of value2
-        False -> set_parent(new_union_find, root2.1, root1.1)
+        False -> set_parent(union_find2, root2, root1)
       }
     }
   }
@@ -97,12 +100,23 @@ pub fn equals(
   value1: member,
   value2: member,
 ) -> Result(#(UnionFind(member), Bool), Nil) {
-  use root1 <- result.try(find(union_find, value1))
-  use root2 <- result.map(find(root1.0, value2))
+  use #(union_find1, root1) <- result.try(find(union_find, value1))
+  use #(union_find2, root2) <- result.map(find(union_find1, value2))
 
-  #(root2.0, root1.1.0 == root2.1.0)
+  #(union_find2, root1.0 == root2.0)
 }
 
-pub fn roots(union_find: UnionFind(member)) -> List(#(member, Int)) {
-  union_find.members |> dict.filter(fn(k, v) { k == v.0 }) |> dict.values
+pub fn roots(union_find: UnionFind(member)) -> Dict(member, Int) {
+  union_find.members
+  |> dict.filter(fn(k, v) { k == v.0 })
+  |> dict.values
+  |> dict.from_list
+}
+
+pub fn sets(union_find: UnionFind(member)) -> Dict(member, List(member)) {
+  union_find.members
+  |> dict.to_list
+  |> list.map(fn(val) { #(val.0, val.1.0) })
+  |> list.group(pair.second)
+  |> dict.map_values(fn(_, group) { list.map(group, pair.first) })
 }
